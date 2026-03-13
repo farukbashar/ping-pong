@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pong Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            font-family: 'Arial', sans-serif;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        canvas {
+            border: 3px solid #fff;
+            background-color: #000;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            display: block;
+        }
+
+        .scoreboard {
+            display: flex;
+            gap: 100px;
+            color: #fff;
+            font-size: 1.5em;
+            text-align: center;
+        }
+
+        .score-item {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .score-item label {
+            font-size: 0.8em;
+            opacity: 0.8;
+        }
+
+        .score-item .score {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #00ff00;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .instructions {
+            color: #fff;
+            text-align: center;
+            font-size: 0.9em;
+            opacity: 0.8;
+            margin-top: 10px;
+        }
+
+        .instructions p {
+            margin: 5px 0;
+        }
+
+        .controls {
+            color: #00ff00;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏓 PONG GAME 🏓</h1>
+        
+        <canvas id="pongCanvas" width="800" height="400"></canvas>
+        
+        <div class="scoreboard">
+            <div class="score-item">
+                <label>PLAYER</label>
+                <div class="score" id="playerScore">0</div>
+            </div>
+            <div class="score-item">
+                <label>COMPUTER</label>
+                <div class="score" id="computerScore">0</div>
+            </div>
+        </div>
+
+        <div class="instructions">
+            <p>Use <span class="controls">ARROW KEYS (UP/DOWN)</span> or <span class="controls">MOUSE</span> to control the left paddle</p>
+            <p>Press <span class="controls">R</span> to reset the game</p>
+        </div>
+    </div>
+
+    <script>
+        // Canvas and context
+        const canvas = document.getElementById('pongCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game objects
+        const paddle = {
+            x: 10,
+            y: canvas.height / 2 - 50,
+            width: 10,
+            height: 100,
+            dy: 0,
+            speed: 6
+        };
+
+        const computer = {
+            x: canvas.width - 20,
+            y: canvas.height / 2 - 50,
+            width: 10,
+            height: 100,
+            dy: 0,
+            speed: 5
+        };
+
+        const ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 8,
+            dx: -5,
+            dy: -5,
+            speed: 5
+        };
+
+        // Score tracking
+        let playerScore = 0;
+        let computerScore = 0;
+
+        // Input handling
+        const keys = {};
+        let mouseY = canvas.height / 2;
+
+        // Event listeners
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            if (e.key.toLowerCase() === 'r') {
+                resetGame();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseY = e.clientY - rect.top;
+        });
+
+        // Reset game function
+        function resetGame() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.dx = (Math.random() > 0.5 ? 1 : -1) * 5;
+            ball.dy = (Math.random() - 0.5) * 8;
+            playerScore = 0;
+            computerScore = 0;
+            updateScore();
+        }
+
+        // Update player paddle position
+        function updatePaddle() {
+            // Arrow keys control
+            if (keys['ArrowUp']) {
+                paddle.dy = -paddle.speed;
+            } else if (keys['ArrowDown']) {
+                paddle.dy = paddle.speed;
+            } else {
+                paddle.dy = 0;
+            }
+
+            // Mouse control (smooth following)
+            const mouseDistance = mouseY - (paddle.y + paddle.height / 2);
+            if (Math.abs(mouseDistance) > 5) {
+                paddle.dy = mouseDistance * 0.1;
+            }
+
+            paddle.y += paddle.dy;
+
+            // Boundary checking
+            if (paddle.y < 0) {
+                paddle.y = 0;
+            }
+            if (paddle.y + paddle.height > canvas.height) {
+                paddle.y = canvas.height - paddle.height;
+            }
+        }
+
+        // Update computer paddle (AI)
+        function updateComputer() {
+            const computerCenter = computer.y + computer.height / 2;
+            const ballCenter = ball.y;
+
+            // AI follows the ball with some tracking delay
+            if (computerCenter < ballCenter - 10) {
+                computer.dy = computer.speed;
+            } else if (computerCenter > ballCenter + 10) {
+                computer.dy = -computer.speed;
+            } else {
+                computer.dy = 0;
+            }
+
+            computer.y += computer.dy;
+
+            // Boundary checking
+            if (computer.y < 0) {
+                computer.y = 0;
+            }
+            if (computer.y + computer.height > canvas.height) {
+                computer.y = canvas.height - computer.height;
+            }
+        }
+
+        // Update ball position
+        function updateBall() {
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            // Top and bottom wall collision
+            if (ball.y - ball.radius < 0 || ball.y + ball.radius > canvas.height) {
+                ball.dy = -ball.dy;
+                ball.y = ball.y - ball.radius < 0 ? ball.radius : canvas.height - ball.radius;
+            }
+
+            // Paddle collision (player)
+            if (
+                ball.x - ball.radius < paddle.x + paddle.width &&
+                ball.y > paddle.y &&
+                ball.y < paddle.y + paddle.height
+            ) {
+                ball.dx = -ball.dx;
+                ball.x = paddle.x + paddle.width + ball.radius;
+                
+                // Add spin based on where the ball hits the paddle
+                const hitPos = (ball.y - (paddle.y + paddle.height / 2)) / (paddle.height / 2);
+                ball.dy += hitPos * 3;
+            }
+
+            // Paddle collision (computer)
+            if (
+                ball.x + ball.radius > computer.x &&
+                ball.y > computer.y &&
+                ball.y < computer.y + computer.height
+            ) {
+                ball.dx = -ball.dx;
+                ball.x = computer.x - ball.radius;
+                
+                // Add spin based on where the ball hits the paddle
+                const hitPos = (ball.y - (computer.y + computer.height / 2)) / (computer.height / 2);
+                ball.dy += hitPos * 3;
+            }
+
+            // Scoring
+            if (ball.x - ball.radius < 0) {
+                computerScore++;
+                resetBall();
+                updateScore();
+            } else if (ball.x + ball.radius > canvas.width) {
+                playerScore++;
+                resetBall();
+                updateScore();
+            }
+        }
+
+        // Reset ball to center
+        function resetBall() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height / 2;
+            ball.dx = (Math.random() > 0.5 ? 1 : -1) * 5;
+            ball.dy = (Math.random() - 0.5) * 8;
+        }
+
+        // Update score display
+        function updateScore() {
+            document.getElementById('playerScore').textContent = playerScore;
+            document.getElementById('computerScore').textContent = computerScore;
+        }
+
+        // Draw functions
+        function drawPaddle(x, y, width, height) {
+            ctx.fillStyle = '#00ff00';
+            ctx.fillRect(x, y, width, height);
+            ctx.shadowColor = '#00ff00';
+            ctx.shadowBlur = 10;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
+            ctx.fillRect(x, y, width, height);
+            ctx.shadowColor = 'transparent';
+        }
+
+        function drawBall(x, y, radius) {
+            ctx.fillStyle = '#ff00ff';
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowColor = '#ff00ff';
+            ctx.shadowBlur = 15;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+        }
+
+        function drawCenterLine() {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.setLineDash([10, 10]);
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2, 0);
+            ctx.lineTo(canvas.width / 2, canvas.height);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw game elements
+            drawCenterLine();
+            drawPaddle(paddle.x, paddle.y, paddle.width, paddle.height);
+            drawPaddle(computer.x, computer.y, computer.width, computer.height);
+            drawBall(ball.x, ball.y, ball.radius);
+        }
+
+        // Game loop
+        function gameLoop() {
+            updatePaddle();
+            updateComputer();
+            updateBall();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start the game
+        gameLoop();
+    </script>
+</body>
+</html>
